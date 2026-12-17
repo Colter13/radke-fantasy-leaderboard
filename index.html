@@ -58,6 +58,7 @@
   .stat .pos { font-size: 12px; font-weight: 600; color: var(--muted); }
   .favcard { display: flex; gap: 10px; align-items: center; }
   .headshot { width: 72px; height: 52px; object-fit: cover; object-position: top; border-radius: 8px; background: var(--soft); flex: none; }
+  .headshot.logo { object-fit: contain; padding: 4px; }
   .games { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
   .game { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
   .game .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px; }
@@ -96,13 +97,17 @@
   const gp = (t) => t.w + t.l + t.t;
   // Favorite player = most points scored while in that person's starting lineup (regular season + playoffs).
   const PL = D.players || {};
+  const NFL = { 1: "atl", 2: "buf", 3: "chi", 4: "cin", 5: "cle", 6: "dal", 7: "den", 8: "det", 9: "gb", 10: "ten", 11: "ind", 12: "kc", 13: "lv", 14: "lar", 15: "mia", 16: "min", 17: "ne", 18: "no", 19: "nyg", 20: "nyj", 21: "phi", 22: "ari", 23: "pit", 24: "lac", 25: "sf", 26: "sea", 27: "tb", 28: "wsh", 29: "car", 30: "jax", 33: "bal", 34: "hou" };
   const plName = (pid) => (PL[pid] ? PL[pid][0] : "Unknown player");
   const plPos = (pid) => (PL[pid] ? PL[pid][1] : "");
   function favCard(title, sub, fav) {
     if (!fav) return "";
     const [pid, pts, starts] = fav;
-    // ESPN headshot by player id; D/ST entries have negative ids and no headshot, so the image hides itself.
-    const img = pid > 0 ? `<img class="headshot" loading="lazy" alt="" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/${pid}.png&w=192&h=140" onerror="this.style.display='none'">` : "";
+    // ESPN headshot by player id. D/ST ids are -16000 minus the NFL team id, so those show the team logo instead.
+    const team = pid < 0 ? NFL[-pid - 16000] : null;
+    const src = pid > 0 ? `https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/${pid}.png&w=192&h=140`
+      : team ? `https://a.espncdn.com/i/teamlogos/nfl/500/${team}.png` : "";
+    const img = src ? `<img class="headshot${team ? " logo" : ""}" loading="lazy" alt="" src="${src}" onerror="this.style.display='none'">` : "";
     return `<div class="stat favcard">${img}<div><div class="k">${esc(title)}</div><div class="v fav">${esc(plName(pid))} <span class="pos">${esc(plPos(pid))}</span></div><div class="d">${f1(pts)} pts in ${starts} start${starts === 1 ? "" : "s"}${sub ? " · " + esc(sub) : ""}</div></div></div>`;
   }
   const pct = (w, l, t) => (w + l + t ? ((w + t / 2) / (w + l + t)).toFixed(3).replace(/^0/, "") : "—");
