@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radke Squad Leaderboard</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --ink: #1c2330; --muted: #6b7484; --line: #e3e6eb;
+    --accent: #1f6feb; --gold: #c99a06; --win: #1a7f37; --loss: #b42318; --soft: #eef3fc;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1218; --card: #171b23; --ink: #e8ebf0; --muted: #96a0b0; --line: #2a303b;
+      --accent: #5b9bff; --gold: #e7b923; --win: #4ac26b; --loss: #ff7b72; --soft: #1c2536; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { padding: 24px 16px 8px; max-width: 980px; margin: 0 auto; }
+  h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  nav { display: flex; gap: 6px; flex-wrap: wrap; max-width: 980px; margin: 12px auto 0; padding: 0 16px; }
+  nav button { border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 8px 16px; border-radius: 999px; font: inherit; font-weight: 600; cursor: pointer; }
+  nav button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  main { max-width: 980px; margin: 0 auto; padding: 16px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+  h2 { margin: 0 0 12px; font-size: 18px; }
+  h3 { margin: 16px 0 8px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 8px 5px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+  th:nth-child(-n+2), td:nth-child(-n+2) { text-align: left; }
+  tr:last-child td { border-bottom: none; }
+  table.sortable th { cursor: pointer; user-select: none; }
+  table.sortable th:hover { color: var(--ink); }
+  table.sortable th.sorted { color: var(--accent); }
+  table.sortable th.sorted::after { content: " ▾"; }
+  table.sortable th.sorted.asc::after { content: " ▴"; }
+  td:nth-child(2) { white-space: normal; min-width: 140px; }
+  @media (max-width: 600px) { .sm-hide { display: none; } th, td { padding: 8px 4px; } th { white-space: normal; } td:nth-child(2) { min-width: 0; } table { font-size: 14px; } section { padding: 14px 12px; } main { padding: 12px; } h1 { font-size: 24px; } }
+  .team { font-weight: 600; }
+  .owner { color: var(--muted); font-size: 12px; display: block; font-weight: 400; }
+  .rank { color: var(--muted); width: 28px; }
+  .trophy { color: var(--gold); }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; margin-left: 6px; vertical-align: 1px; }
+  .tag.po { background: var(--soft); color: var(--accent); }
+  .tag.champ { background: var(--gold); color: #000; }
+  .banner { display: flex; gap: 14px; align-items: center; }
+  .banner .big { font-size: 40px; line-height: 1; }
+  .banner .t { font-size: 20px; font-weight: 700; }
+  .banner .s { color: var(--muted); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+  .stat { border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  .stat .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+  .stat .v { font-size: 22px; font-weight: 700; margin: 2px 0; font-variant-numeric: tabular-nums; }
+  .stat .d { font-size: 13px; color: var(--muted); }
+  .games { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+  .game { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .game .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px; }
+  .game .row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+  .game .row.w { font-weight: 700; }
+  .game .row .p { font-variant-numeric: tabular-nums; }
+  .weekpick { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 12px; }
+  .weekpick button { border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+  .weekpick button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .champs { display: flex; gap: 10px; flex-wrap: wrap; }
+  .champs .c { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; min-width: 160px; }
+  .champs .y { font-size: 12px; color: var(--muted); }
+  .champs .n { font-weight: 700; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; padding: 8px 16px 32px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Radke Squad</h1>
+  <div class="sub" id="subtitle"></div>
+</header>
+<nav id="nav"></nav>
+<main id="main"></main>
+<footer id="footer"></footer>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  const D = window.LEAGUE_DATA;
+  const seasons = [...D.seasons].sort((a, b) => a.year - b.year);
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const f1 = (n) => (Math.round(n * 10) / 10).toFixed(1);
+  const f2 = (n) => n.toFixed(2);
+  const pct = (w, l, t) => (w + l + t ? ((w + t / 2) / (w + l + t)).toFixed(3).replace(/^0/, "") : "—");
+
+  // Per-season helpers
+  function teamMap(s) { const m = {}; s.teams.forEach((t) => (m[t.id] = t)); return m; }
+  function games(s) {
+    return s.matchups.map(([mp, h, hp, a, ap]) => ({ mp, h, hp, a, ap, playoff: mp > s.regSeasonWeeks, bye: a == null, done: hp != null && (a == null || ap != null) }));
+  }
+  function champion(s) { return s.complete ? s.teams.find((t) => t.finalRank === 1) : null; }
+  function standings(s) {
+    // Final standings once the season is over, otherwise current seeding.
+    return [...s.teams].sort((a, b) => s.complete ? (a.finalRank || 99) - (b.finalRank || 99) : (a.seed || 99) - (b.seed || 99));
+  }
+
+  // ---------- All-time ----------
+  function allTime() {
+    const by = {};
+    const get = (o) => (by[o] = by[o] || { owner: o, seasons: 0, w: 0, l: 0, t: 0, pf: 0, pa: 0, g: 0, pw: 0, pl: 0, titles: [], playoffs: 0, best: 99, finishes: [], teamNames: [] });
+    const weekly = []; // regular-season single-week scores
+    const results = []; // regular-season games
+    for (const s of seasons) {
+      const tm = teamMap(s);
+      for (const t of s.teams) {
+        if (!t.owner) continue;
+        const r = get(t.owner);
+        r.seasons++; r.w += t.w; r.l += t.l; r.t += t.t; r.pf += t.pf; r.pa += t.pa; r.g += t.w + t.l + t.t;
+        if (t.seed && t.seed <= s.playoffTeams) r.playoffs++;
+        if (s.complete && t.finalRank) r.best = Math.min(r.best, t.finalRank);
+        // In-progress seasons count the current standing (seed) until final ranks exist.
+        const fin = s.complete ? t.finalRank : t.seed;
+        if (fin) r.finishes.push(fin);
+        if (s.complete && t.finalRank === 1) r.titles.push(s.year);
+        r.teamNames.push(t.name.trim());
+      }
+      for (const g of games(s)) {
+        if (g.bye || !g.done) continue;
+        const H = tm[g.h], A = tm[g.a];
+        if (g.playoff) {
+          // Only winners-bracket games count toward a playoff record.
+          const inBracket = H.seed <= s.playoffTeams && A.seed <= s.playoffTeams;
+          if (inBracket) {
+            const wO = g.hp > g.ap ? H.owner : A.owner, lO = g.hp > g.ap ? A.owner : H.owner;
+            if (wO) get(wO).pw++; if (lO) get(lO).pl++;
+          }
+          continue;
+        }
+        weekly.push({ year: s.year, wk: g.mp, team: H, pts: g.hp, opp: A }, { year: s.year, wk: g.mp, team: A, pts: g.ap, opp: H });
+        const win = g.hp >= g.ap ? { t: H, p: g.hp } : { t: A, p: g.ap };
+        const lose = g.hp >= g.ap ? { t: A, p: g.ap } : { t: H, p: g.hp };
+        results.push({ year: s.year, wk: g.mp, win, lose, margin: win.p - lose.p });
+      }
+    }
+    const avgFin = (r) => (r.finishes.length ? r.finishes.reduce((x, y) => x + y, 0) / r.finishes.length : Infinity);
+    const winPct = (r) => (r.g ? (r.w + r.t / 2) / r.g : 0);
+    // Titles, then average finish (lower is better), then win %, then points for.
+    const rows = Object.values(by).sort((a, b) =>
+      b.titles.length - a.titles.length || (avgFin(a) - avgFin(b) || 0) || winPct(b) - winPct(a) || b.pf - a.pf);
+    const hi = weekly.reduce((m, x) => (x.pts > m.pts ? x : m));
+    const lo = weekly.reduce((m, x) => (x.pts < m.pts ? x : m));
+    const blow = results.reduce((m, x) => (x.margin > m.margin ? x : m));
+    const close = results.reduce((m, x) => (x.margin < m.margin ? x : m));
+    const ppg = rows.filter((r) => r.g).reduce((m, r) => (r.pf / r.g > m.pf / m.g ? r : m));
+
+    const champList = seasons.map((s) => {
+      const c = champion(s);
+      return `<div class="c"><div class="y">${s.year}</div><div class="n">${c ? "🏆 " + esc(c.owner) : "In progress"}</div><div class="owner">${c ? esc(c.name) : "Playoffs underway"}</div></div>`;
+    }).join("");
+
+    const stat = (k, v, d) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${d}</div></div>`;
+
+    return `
+      <section><h2>Champions</h2><div class="champs">${champList}</div></section>
+      <section>
+        <h2>All-time standings</h2>
+        <div class="table-wrap"><table class="sortable">
+          <thead><tr><th class="rank" data-first="asc">#</th><th data-first="asc">Manager</th><th class="sm-hide">Titles</th><th data-first="asc">Avg finish</th><th class="sm-hide">Seasons</th><th>W-L</th><th>Win %</th><th class="sm-hide">Playoffs</th><th class="sm-hide">Playoff W-L</th><th>PF</th><th class="sm-hide">PA</th><th class="sm-hide">PF / game</th></tr></thead>
+          <tbody>${rows.map((r, i) => `
+            <tr>
+              <td class="rank" data-v="${i + 1}">${i + 1}</td>
+              <td data-v="${esc(r.owner)}"><span class="team">${esc(r.owner)}${r.titles.length ? ` <span class="trophy" title="Champion ${r.titles.join(", ")}">${"🏆".repeat(r.titles.length)}</span>` : ""}</span><span class="owner">${esc([...new Set(r.teamNames)].join(" · "))}</span></td>
+              <td class="sm-hide" data-v="${r.titles.length}">${r.titles.length}</td>
+              <td data-v="${r.finishes.length ? avgFin(r) : 999}">${r.finishes.length ? avgFin(r).toFixed(1) : "—"}</td>
+              <td class="sm-hide" data-v="${r.seasons}">${r.seasons}</td>
+              <td data-v="${r.w - r.l}">${r.w}-${r.l}${r.t ? "-" + r.t : ""}</td>
+              <td data-v="${winPct(r)}">${pct(r.w, r.l, r.t)}</td>
+              <td class="sm-hide" data-v="${r.playoffs}">${r.playoffs}</td>
+              <td class="sm-hide" data-v="${r.pw - r.pl + (r.pw + r.pl ? 0.001 * r.pw : -999)}">${r.pw + r.pl ? r.pw + "-" + r.pl : "—"}</td>
+              <td data-v="${r.pf}">${Math.round(r.pf).toLocaleString()}</td>
+              <td class="sm-hide" data-v="${r.pa}">${Math.round(r.pa).toLocaleString()}</td>
+              <td class="sm-hide" data-v="${r.g ? r.pf / r.g : 0}">${r.g ? f2(r.pf / r.g) : "—"}</td>
+            </tr>`).join("")}
+          </tbody>
+        </table></div>
+        <div class="note">W-L, PF and PA are regular season only. Playoff W-L counts winners-bracket games. Ranked by titles, then average finish, then win %, then points for. Tap a column header to sort by it. Seasons still in progress use current seed as the finish.</div>
+      </section>
+      <section>
+        <h2>League records</h2>
+        <div class="cards">
+          ${stat("Highest score", f2(hi.pts), `${esc(hi.team.owner)} · Week ${hi.wk}, ${hi.year}`)}
+          ${stat("Lowest score", f2(lo.pts), `${esc(lo.team.owner)} · Week ${lo.wk}, ${lo.year}`)}
+          ${stat("Biggest blowout", "+" + f2(blow.margin), `${esc(blow.win.t.owner)} over ${esc(blow.lose.t.owner)} · Week ${blow.wk}, ${blow.year}`)}
+          ${stat("Closest game", "+" + f2(close.margin), `${esc(close.win.t.owner)} over ${esc(close.lose.t.owner)} · Week ${close.wk}, ${close.year}`)}
+          ${stat("Best scoring average", f2(ppg.pf / ppg.g), `${esc(ppg.owner)} · points per game, all time`)}
+        </div>
+        <div class="note">Single-game records use regular season weeks.</div>
+      </section>`;
+  }
+
+  // ---------- One season ----------
+  let weekSel = {};
+  function seasonView(s) {
+    const tm = teamMap(s);
+    const c = champion(s);
+    const g = games(s);
+    const maxWk = Math.max(...g.filter((x) => x.done && !x.bye).map((x) => x.mp));
+    const wk = weekSel[s.year] ?? Math.min(maxWk + (s.complete ? 0 : 1), Math.max(...g.map((x) => x.mp)));
+
+    const banner = c
+      ? `<div class="banner"><div class="big">🏆</div><div><div class="t">${esc(c.owner)}</div><div class="s">${s.year} champion · ${esc(c.name)}</div></div></div>`
+      : `<div class="banner"><div class="big">🏈</div><div><div class="t">Season in progress</div><div class="s">Playoffs underway · ${s.playoffTeams} teams made it</div></div></div>`;
+
+    const rows = standings(s).map((t) => {
+      const inPO = t.seed <= s.playoffTeams;
+      const tag = s.complete && t.finalRank === 1 ? `<span class="tag champ">Champion</span>` : inPO ? `<span class="tag po">Playoffs</span>` : "";
+      return `<tr>
+        <td class="rank" data-v="${s.complete ? t.finalRank : t.seed}">${s.complete ? t.finalRank : t.seed}</td>
+        <td data-v="${esc(t.name.trim())}"><span class="team">${esc(t.name.trim())}${tag}</span><span class="owner">${esc(t.owner || "Computer team")}</span></td>
+        <td data-v="${t.seed}">${t.seed}</td>
+        <td data-v="${t.w - t.l}">${t.w}-${t.l}${t.t ? "-" + t.t : ""}</td>
+        <td data-v="${t.pf}">${Math.round(t.pf).toLocaleString()}</td><td class="sm-hide" data-v="${t.pa}">${Math.round(t.pa).toLocaleString()}</td>
+      </tr>`;
+    }).join("");
+
+    // Playoffs
+    const poGames = g.filter((x) => x.playoff);
+    const rounds = [...new Set(poGames.map((x) => x.mp))].sort((a, b) => a - b);
+    const playoffHtml = rounds.length ? rounds.map((mp, i) => {
+      const list = poGames.filter((x) => x.mp === mp).filter((x) => {
+        const H = tm[x.h]; const A = x.a ? tm[x.a] : null;
+        return H.seed <= s.playoffTeams && (!A || A.seed <= s.playoffTeams);
+      });
+      const isLast = i === rounds.length - 1;
+      if (isLast && s.complete) {
+        return list.map((x) => {
+          const ranks = [tm[x.h].finalRank, tm[x.a].finalRank].sort((a, b) => a - b);
+          const label = ranks[0] === 1 ? "Championship" : ranks[0] === 3 ? "3rd place game" : "Final round";
+          return `<h3>${label}</h3><div class="games">${gameCard(s, tm, x, true)}</div>`;
+        }).join("");
+      }
+      return `<h3>${isLast && s.complete ? "Final round" : "Round " + (i + 1)}</h3><div class="games">${list.map((x) => gameCard(s, tm, x, true)).join("")}</div>`;
+    }).join("") : `<div class="note">Playoffs haven't started.</div>`;
+
+    // Weekly scores
+    const wks = [...new Set(g.map((x) => x.mp))].sort((a, b) => a - b);
+    const weekBtns = wks.map((w) => `<button data-year="${s.year}" data-wk="${w}" class="${w === wk ? "on" : ""}">${w > s.regSeasonWeeks ? "P" + (w - s.regSeasonWeeks) : "Wk " + w}</button>`).join("");
+    const wkGames = g.filter((x) => x.mp === wk);
+
+    return `
+      <section>${banner}</section>
+      <section>
+        <h2>${s.year} standings</h2>
+        <div class="table-wrap"><table class="sortable">
+          <thead><tr><th class="rank" data-first="asc">#</th><th data-first="asc">Team</th><th data-first="asc">Seed</th><th>W-L</th><th>PF</th><th class="sm-hide">PA</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table></div>
+        <div class="note">${s.complete ? "Ordered by final finish." : "Final standings come after the playoffs, so this is ordered by seed for now."} Seed is regular-season finish. Tap a column header to sort. ${s.regSeasonWeeks}-week regular season, top ${s.playoffTeams} make the playoffs.</div>
+      </section>
+      <section><h2>${s.year} playoffs</h2>${playoffHtml}</section>
+      <section>
+        <h2>Weekly scores</h2>
+        <div class="weekpick">${weekBtns}</div>
+        <div class="games">${wkGames.map((x) => gameCard(s, tm, x, false)).join("")}</div>
+        ${wk > s.regSeasonWeeks ? `<div class="note">"P" weeks are playoff rounds, including consolation games.</div>` : ""}
+      </section>`;
+  }
+
+  function gameCard(s, tm, x, showSeed) {
+    const H = tm[x.h], A = x.a ? tm[x.a] : null;
+    const name = (t) => `${showSeed ? `<span class="owner" style="display:inline">(${t.seed})</span> ` : ""}${esc(t.name.trim())}`;
+    if (!A) return `<div class="game"><div class="label">Bye</div><div class="row"><span>${name(H)}</span><span class="p">—</span></div></div>`;
+    if (!x.done) return `<div class="game"><div class="label">Upcoming</div><div class="row"><span>${name(H)}</span></div><div class="row"><span>${name(A)}</span></div></div>`;
+    const hw = x.hp > x.ap;
+    return `<div class="game">
+      <div class="row ${hw ? "w" : ""}"><span>${name(H)}</span><span class="p">${f2(x.hp)}</span></div>
+      <div class="row ${!hw ? "w" : ""}"><span>${name(A)}</span><span class="p">${f2(x.ap)}</span></div>
+    </div>`;
+  }
+
+  // ---------- Routing ----------
+  const views = [{ key: "all", label: "All-time" }, ...[...seasons].reverse().map((s) => ({ key: String(s.year), label: String(s.year) }))];
+  function render() {
+    const key = (location.hash.slice(1) || "all");
+    const cur = views.find((v) => v.key === key) ? key : "all";
+    $("#nav").innerHTML = views.map((v) => `<button data-view="${v.key}" class="${v.key === cur ? "on" : ""}">${v.label}</button>`).join("");
+    $("#main").innerHTML = cur === "all" ? allTime() : seasonView(seasons.find((s) => String(s.year) === cur));
+  }
+  function sortTable(th) {
+    const table = th.closest("table");
+    const idx = [...th.parentNode.children].indexOf(th);
+    const asc = th.classList.contains("sorted") ? !th.classList.contains("asc") : th.dataset.first === "asc";
+    table.querySelectorAll("th").forEach((h) => h.classList.remove("sorted", "asc"));
+    th.classList.add("sorted"); if (asc) th.classList.add("asc");
+    const tbody = table.tBodies[0];
+    const val = (tr) => tr.children[idx].dataset.v ?? tr.children[idx].textContent;
+    const rows = [...tbody.rows].sort((a, b) => {
+      const x = val(a), y = val(b), nx = parseFloat(x), ny = parseFloat(y);
+      const c = !isNaN(nx) && !isNaN(ny) ? nx - ny : String(x).localeCompare(String(y));
+      return asc ? c : -c;
+    });
+    rows.forEach((r) => tbody.appendChild(r));
+  }
+  document.addEventListener("click", (e) => {
+    const th = e.target.closest("table.sortable th");
+    if (th) { sortTable(th); return; }
+    const v = e.target.closest("[data-view]");
+    if (v) { location.hash = v.dataset.view; return; }
+    const w = e.target.closest("[data-wk]");
+    if (w) { weekSel[w.dataset.year] = +w.dataset.wk; render(); }
+  });
+  window.addEventListener("hashchange", render);
+
+  $("#title").textContent = D.league;
+  $("#subtitle").textContent = `Family fantasy football · ${seasons.length} seasons`;
+  $("#footer").textContent = `Data from ESPN · last updated ${D.updated}`;
+  render();
+})();
+</script>
+</body>
+</html>
