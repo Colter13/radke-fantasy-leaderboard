@@ -73,6 +73,22 @@
   .champs .y { font-size: 12px; color: var(--muted); }
   .champs .n { font-weight: 700; }
   .note { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .bracket { display: flex; gap: 22px; overflow-x: auto; padding-bottom: 6px; }
+  .bk-col { display: flex; flex-direction: column; min-width: 190px; flex: 1; }
+  .bk-head { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; margin-bottom: 8px; }
+  .bk-games { display: flex; flex-direction: column; justify-content: space-around; flex: 1; gap: 12px; }
+  .bk-game { border: 1px solid var(--line); border-radius: 10px; position: relative; background: var(--card); }
+  .bracket > .bk-col:not(:last-child) .bk-game::after { content: ""; position: absolute; right: -23px; top: 50%; width: 22px; border-top: 2px solid var(--line); }
+  .bk-team { display: flex; align-items: center; gap: 8px; padding: 6px 8px; font-size: 14px; }
+  .bk-team + .bk-team { border-top: 1px solid var(--line); }
+  .bk-team .sd { color: var(--muted); font-size: 11px; width: 14px; text-align: right; flex: none; }
+  .bk-team .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bk-team .pt { font-variant-numeric: tabular-nums; }
+  .bk-team.w { font-weight: 700; }
+  .bk-team.l { color: var(--muted); }
+  .bk-team.bye, .bk-team.tbd { color: var(--muted); font-style: italic; }
+  .bk-champ .bk-game { border-color: var(--gold); }
+  @media (max-width: 600px) { .bk-col { min-width: 165px; } .bracket { gap: 18px; } .bracket > .bk-col:not(:last-child) .bk-game::after { right: -19px; width: 18px; } }
   footer { text-align: center; color: var(--muted); font-size: 12px; padding: 8px 16px 32px; }
 </style>
 </head>
@@ -230,6 +246,70 @@
       <div class="note">The player who has scored the most points while in each person's starting lineup, all seasons combined, playoffs included.</div></section>`;
   }
 
+  // ---------- Playoff bracket ----------
+  // Builds a standard bracket from playoff seeds (top seeds get byes when the field isn't a power of two),
+  // then fills each slot from the real games in that round's matchup period.
+  function bracketHtml(s, tm, g) {
+    const N = s.playoffTeams;
+    const nRounds = Math.ceil(Math.log2(N));
+    const P = 2 ** nRounds;
+    const bySeed = {}; s.teams.forEach((t) => { if (t.seed && t.seed <= N) bySeed[t.seed] = t; });
+    // Standard seed order, e.g. 8 -> [1,8,4,5,3,6,2,7]
+    let order = [1];
+    while (order.length < P) { const m = order.length * 2 + 1; order = order.flatMap((x) => [x, m - x]); }
+    let slots = order.map((sd) => (sd <= N ? bySeed[sd] || null : "BYE"));
+    const roundName = (r) => r === nRounds - 1 ? "Championship" : r === nRounds - 2 ? "Semifinals" : r === nRounds - 3 ? "Quarterfinals" : "Round " + (r + 1);
+    const findGame = (mp, a, b) => g.find((x) => x.mp === mp && ((x.h === a.id && x.a === b.id) || (x.h === b.id && x.a === a.id)));
+    const cols = [];
+    let semiLosers = [];
+    for (let r = 0; r < nRounds; r++) {
+      const mp = s.regSeasonWeeks + 1 + r;
+      const games = [], next = [];
+      for (let i = 0; i < slots.length; i += 2) {
+        const A = slots[i], B = slots[i + 1];
+        let winner = null, game = null, loser = null;
+        if (A === "BYE" || B === "BYE") winner = A === "BYE" ? B : A;
+        else if (A && B) {
+          game = findGame(mp, A, B);
+          if (game && game.done) {
+            const aPts = game.h === A.id ? game.hp : game.ap, bPts = game.h === A.id ? game.ap : game.hp;
+            winner = aPts > bPts ? A : B; loser = winner === A ? B : A;
+          }
+        }
+        games.push({ A, B, game, winner });
+        next.push(winner);
+        if (r === nRounds - 2) semiLosers.push(loser);
+      }
+      cols.push({ name: roundName(r), games });
+      slots = next;
+    }
+    // Third-place game, if the league played one
+    let third = null;
+    if (nRounds >= 2 && semiLosers.every(Boolean)) {
+      const tg = findGame(s.regSeasonWeeks + nRounds, semiLosers[0], semiLosers[1]);
+      if (tg) third = { A: semiLosers[0], B: semiLosers[1], game: tg, winner: null };
+    }
+    const side = (t, pts, won, lost) => t === "BYE" ? `<div class="bk-team bye">Bye</div>`
+      : !t ? `<div class="bk-team tbd">TBD</div>`
+      : `<div class="bk-team${won ? " w" : ""}${lost ? " l" : ""}"><span class="sd">${t.seed}</span><span class="nm">${esc(t.name.trim())}</span><span class="pt">${pts == null ? "" : f2(pts)}</span></div>`;
+    const card = (m) => {
+      const { A, B, game, winner } = m;
+      const pts = (t) => (game && game.done && t && t.id != null ? (game.h === t.id ? game.hp : game.ap) : null);
+      const doneW = (t) => winner && t === winner && game; // only bold real wins, not byes
+      const gw = game && game.done ? (pts(A) > pts(B) ? A : B) : null;
+      if (A === "BYE" || B === "BYE") {
+        const t = A === "BYE" ? B : A;
+        return `<div class="bk-game">${side(t, null, false, false)}${side("BYE")}</div>`;
+      }
+      return `<div class="bk-game">${side(A, pts(A), gw === A, gw && gw !== A)}${side(B, pts(B), gw === B, gw && gw !== B)}</div>`;
+    };
+    const champ = slots[0] && slots[0] !== "BYE" ? slots[0] : null;
+    return `<div class="bracket">${cols.map((c) => `<div class="bk-col"><div class="bk-head">${c.name}</div><div class="bk-games">${c.games.map(card).join("")}</div></div>`).join("")}
+      <div class="bk-col bk-champ"><div class="bk-head">Champion</div><div class="bk-games"><div class="bk-game">${champ ? `<div class="bk-team w">🏆 <span class="nm">${esc(champ.name.trim())}</span></div><div class="owner" style="padding:0 8px 6px">${esc(champ.owner || "")}</div>` : `<div class="bk-team tbd">TBD</div>`}</div></div></div>
+    </div>${third ? `<h3>3rd place game</h3><div class="bracket"><div class="bk-col" style="flex:0 0 260px;min-width:0;max-width:100%"><div class="bk-games">${card(third)}</div></div></div>` : ""}
+    <div class="note">Scroll sideways on phones to see the whole bracket.</div>`;
+  }
+
   // ---------- One season ----------
   let weekSel = {};
   function seasonView(s) {
@@ -259,24 +339,8 @@
       .sort((a, b) => b.starters[0][1] - a.starters[0][1]) // most points first
       .map((t) => favCard(t.owner || t.name.trim(), "", t.starters[0])).join("");
 
-    // Playoffs
-    const poGames = g.filter((x) => x.playoff);
-    const rounds = [...new Set(poGames.map((x) => x.mp))].sort((a, b) => a - b);
-    const playoffHtml = rounds.length ? rounds.map((mp, i) => {
-      const list = poGames.filter((x) => x.mp === mp).filter((x) => {
-        const H = tm[x.h]; const A = x.a ? tm[x.a] : null;
-        return H.seed <= s.playoffTeams && (!A || A.seed <= s.playoffTeams);
-      });
-      const isLast = i === rounds.length - 1;
-      if (isLast && s.complete) {
-        return list.map((x) => {
-          const ranks = [tm[x.h].finalRank, tm[x.a].finalRank].sort((a, b) => a - b);
-          const label = ranks[0] === 1 ? "Championship" : ranks[0] === 3 ? "3rd place game" : "Final round";
-          return `<h3>${label}</h3><div class="games">${gameCard(s, tm, x, true)}</div>`;
-        }).join("");
-      }
-      return `<h3>${isLast && s.complete ? "Final round" : "Round " + (i + 1)}</h3><div class="games">${list.map((x) => gameCard(s, tm, x, true)).join("")}</div>`;
-    }).join("") : `<div class="note">Playoffs haven't started.</div>`;
+    // Playoffs, drawn as a bracket
+    const playoffHtml = bracketHtml(s, tm, g);
 
     // Weekly scores
     const wks = [...new Set(g.map((x) => x.mp))].sort((a, b) => a - b);
