@@ -56,6 +56,8 @@
   .stat .d { font-size: 13px; color: var(--muted); }
   .stat .v.fav { font-size: 18px; }
   .stat .pos { font-size: 12px; font-weight: 600; color: var(--muted); }
+  .favcard { display: flex; gap: 10px; align-items: center; }
+  .headshot { width: 72px; height: 52px; object-fit: cover; object-position: top; border-radius: 8px; background: var(--soft); flex: none; }
   .games { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
   .game { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
   .game .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px; }
@@ -99,7 +101,9 @@
   function favCard(title, sub, fav) {
     if (!fav) return "";
     const [pid, pts, starts] = fav;
-    return `<div class="stat"><div class="k">${esc(title)}</div><div class="v fav">${esc(plName(pid))} <span class="pos">${esc(plPos(pid))}</span></div><div class="d">${f1(pts)} pts in ${starts} start${starts === 1 ? "" : "s"}${sub ? " · " + esc(sub) : ""}</div></div>`;
+    // ESPN headshot by player id; D/ST entries have negative ids and no headshot, so the image hides itself.
+    const img = pid > 0 ? `<img class="headshot" loading="lazy" alt="" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/${pid}.png&w=192&h=140" onerror="this.style.display='none'">` : "";
+    return `<div class="stat favcard">${img}<div><div class="k">${esc(title)}</div><div class="v fav">${esc(plName(pid))} <span class="pos">${esc(plPos(pid))}</span></div><div class="d">${f1(pts)} pts in ${starts} start${starts === 1 ? "" : "s"}${sub ? " · " + esc(sub) : ""}</div></div></div>`;
   }
   const pct = (w, l, t) => (w + l + t ? ((w + t / 2) / (w + l + t)).toFixed(3).replace(/^0/, "") : "—");
 
