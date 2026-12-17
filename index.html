@@ -89,6 +89,7 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const f1 = (n) => (Math.round(n * 10) / 10).toFixed(1);
   const f2 = (n) => n.toFixed(2);
+  const gp = (t) => t.w + t.l + t.t;
   const pct = (w, l, t) => (w + l + t ? ((w + t / 2) / (w + l + t)).toFixed(3).replace(/^0/, "") : "—");
 
   // Per-season helpers
@@ -142,9 +143,9 @@
     }
     const avgFin = (r) => (r.finishes.length ? r.finishes.reduce((x, y) => x + y, 0) / r.finishes.length : Infinity);
     const winPct = (r) => (r.g ? (r.w + r.t / 2) / r.g : 0);
-    // Titles, then average finish (lower is better), then win %, then points for.
+    // Titles, then average finish (lower is better), then win %, then points per game.
     const rows = Object.values(by).sort((a, b) =>
-      b.titles.length - a.titles.length || (avgFin(a) - avgFin(b) || 0) || winPct(b) - winPct(a) || b.pf - a.pf);
+      b.titles.length - a.titles.length || (avgFin(a) - avgFin(b) || 0) || winPct(b) - winPct(a) || (b.g ? b.pf / b.g : 0) - (a.g ? a.pf / a.g : 0));
     const hi = weekly.reduce((m, x) => (x.pts > m.pts ? x : m));
     const lo = weekly.reduce((m, x) => (x.pts < m.pts ? x : m));
     const blow = results.reduce((m, x) => (x.margin > m.margin ? x : m));
@@ -162,7 +163,7 @@
       <section>
         <h2>All-time standings</h2>
         <div class="table-wrap"><table class="sortable">
-          <thead><tr><th class="rank" data-first="asc">#</th><th data-first="asc">Manager</th><th class="sm-hide">Titles</th><th data-first="asc">Avg finish</th><th class="sm-hide">Seasons</th><th>W-L</th><th>Win %</th><th class="sm-hide">Playoffs</th><th class="sm-hide">Playoff W-L</th><th>PF</th><th class="sm-hide">PA</th><th class="sm-hide">PF / game</th></tr></thead>
+          <thead><tr><th class="rank" data-first="asc">#</th><th data-first="asc">Manager</th><th class="sm-hide">Titles</th><th data-first="asc">Avg finish</th><th class="sm-hide">Seasons</th><th>W-L</th><th>Win %</th><th class="sm-hide">Playoffs</th><th class="sm-hide">Playoff W-L</th><th title="Points for per game">PF/G</th><th class="sm-hide" title="Points against per game">PA/G</th></tr></thead>
           <tbody>${rows.map((r, i) => `
             <tr>
               <td class="rank" data-v="${i + 1}">${i + 1}</td>
@@ -174,13 +175,12 @@
               <td data-v="${winPct(r)}">${pct(r.w, r.l, r.t)}</td>
               <td class="sm-hide" data-v="${r.playoffs}">${r.playoffs}</td>
               <td class="sm-hide" data-v="${r.pw - r.pl + (r.pw + r.pl ? 0.001 * r.pw : -999)}">${r.pw + r.pl ? r.pw + "-" + r.pl : "—"}</td>
-              <td data-v="${r.pf}">${Math.round(r.pf).toLocaleString()}</td>
-              <td class="sm-hide" data-v="${r.pa}">${Math.round(r.pa).toLocaleString()}</td>
-              <td class="sm-hide" data-v="${r.g ? r.pf / r.g : 0}">${r.g ? f2(r.pf / r.g) : "—"}</td>
+              <td data-v="${r.g ? r.pf / r.g : 0}">${r.g ? f1(r.pf / r.g) : "—"}</td>
+              <td class="sm-hide" data-v="${r.g ? r.pa / r.g : 0}">${r.g ? f1(r.pa / r.g) : "—"}</td>
             </tr>`).join("")}
           </tbody>
         </table></div>
-        <div class="note">W-L, PF and PA are regular season only. Playoff W-L counts winners-bracket games. Ranked by titles, then average finish, then win %, then points for. Tap a column header to sort by it. Seasons still in progress use current seed as the finish.</div>
+        <div class="note">W-L, PF/G (points for per game) and PA/G (points against per game) are regular season only. Playoff W-L counts winners-bracket games. Ranked by titles, then average finish, then win %, then points per game. Tap a column header to sort by it. Seasons still in progress use current seed as the finish.</div>
       </section>
       <section>
         <h2>League records</h2>
@@ -215,7 +215,7 @@
         <td data-v="${esc(t.name.trim())}"><span class="team">${esc(t.name.trim())}${tag}</span><span class="owner">${esc(t.owner || "Computer team")}</span></td>
         <td data-v="${t.seed}">${t.seed}</td>
         <td data-v="${t.w - t.l}">${t.w}-${t.l}${t.t ? "-" + t.t : ""}</td>
-        <td data-v="${t.pf}">${Math.round(t.pf).toLocaleString()}</td><td class="sm-hide" data-v="${t.pa}">${Math.round(t.pa).toLocaleString()}</td>
+        <td data-v="${gp(t) ? t.pf / gp(t) : 0}">${gp(t) ? f1(t.pf / gp(t)) : "—"}</td><td class="sm-hide" data-v="${gp(t) ? t.pa / gp(t) : 0}">${gp(t) ? f1(t.pa / gp(t)) : "—"}</td>
       </tr>`;
     }).join("");
 
@@ -248,7 +248,7 @@
       <section>
         <h2>${s.year} standings</h2>
         <div class="table-wrap"><table class="sortable">
-          <thead><tr><th class="rank" data-first="asc">#</th><th data-first="asc">Team</th><th data-first="asc">Seed</th><th>W-L</th><th>PF</th><th class="sm-hide">PA</th></tr></thead>
+          <thead><tr><th class="rank" data-first="asc">#</th><th data-first="asc">Team</th><th data-first="asc">Seed</th><th>W-L</th><th title="Points for per game">PF/G</th><th class="sm-hide" title="Points against per game">PA/G</th></tr></thead>
           <tbody>${rows}</tbody>
         </table></div>
         <div class="note">${s.complete ? "Ordered by final finish." : "Final standings come after the playoffs, so this is ordered by seed for now."} Seed is regular-season finish. Tap a column header to sort. ${s.regSeasonWeeks}-week regular season, top ${s.playoffTeams} make the playoffs.</div>
