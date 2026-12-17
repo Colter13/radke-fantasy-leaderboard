@@ -54,6 +54,8 @@
   .stat .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
   .stat .v { font-size: 22px; font-weight: 700; margin: 2px 0; font-variant-numeric: tabular-nums; }
   .stat .d { font-size: 13px; color: var(--muted); }
+  .stat .v.fav { font-size: 18px; }
+  .stat .pos { font-size: 12px; font-weight: 600; color: var(--muted); }
   .games { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
   .game { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
   .game .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px; }
@@ -90,6 +92,15 @@
   const f1 = (n) => (Math.round(n * 10) / 10).toFixed(1);
   const f2 = (n) => n.toFixed(2);
   const gp = (t) => t.w + t.l + t.t;
+  // Favorite player = most points scored while in that person's starting lineup (regular season + playoffs).
+  const PL = D.players || {};
+  const plName = (pid) => (PL[pid] ? PL[pid][0] : "Unknown player");
+  const plPos = (pid) => (PL[pid] ? PL[pid][1] : "");
+  function favCard(title, sub, fav) {
+    if (!fav) return "";
+    const [pid, pts, starts] = fav;
+    return `<div class="stat"><div class="k">${esc(title)}</div><div class="v fav">${esc(plName(pid))} <span class="pos">${esc(plPos(pid))}</span></div><div class="d">${f1(pts)} pts in ${starts} start${starts === 1 ? "" : "s"}${sub ? " · " + esc(sub) : ""}</div></div>`;
+  }
   const pct = (w, l, t) => (w + l + t ? ((w + t / 2) / (w + l + t)).toFixed(3).replace(/^0/, "") : "—");
 
   // Per-season helpers
@@ -191,7 +202,23 @@
           ${stat("Closest game", "+" + f2(close.margin), `${esc(close.win.t.owner)} over ${esc(close.lose.t.owner)} · Week ${close.wk}, ${close.year}`)}
         </div>
         <div class="note">Single-game records use regular season weeks.</div>
-      </section>`;
+      </section>
+      ${allTimeFavs(rows)}`;
+  }
+
+  function allTimeFavs(rows) {
+    const cards = rows.map((r) => {
+      const tot = {};
+      for (const s of seasons) for (const t of s.teams) {
+        if (t.owner !== r.owner) continue;
+        for (const [pid, pts, n] of t.starters || []) { const x = (tot[pid] ||= [pid, 0, 0]); x[1] += pts; x[2] += n; }
+      }
+      const best = Object.values(tot).sort((a, b) => b[1] - a[1])[0];
+      return favCard(r.owner, "", best);
+    }).join("");
+    if (!cards) return "";
+    return `<section><h2>Favorite players</h2><div class="cards">${cards}</div>
+      <div class="note">The player who has scored the most points while in each person's starting lineup, all seasons combined, playoffs included.</div></section>`;
   }
 
   // ---------- One season ----------
@@ -218,6 +245,8 @@
         <td data-v="${gp(t) ? t.pf / gp(t) : 0}">${gp(t) ? f1(t.pf / gp(t)) : "—"}</td><td class="sm-hide" data-v="${gp(t) ? t.pa / gp(t) : 0}">${gp(t) ? f1(t.pa / gp(t)) : "—"}</td>
       </tr>`;
     }).join("");
+
+    const favs = standings(s).map((t) => favCard(t.owner || t.name.trim(), "", (t.starters || [])[0])).join("");
 
     // Playoffs
     const poGames = g.filter((x) => x.playoff);
@@ -253,6 +282,7 @@
         </table></div>
         <div class="note">${s.complete ? "Ordered by final finish." : "Final standings come after the playoffs, so this is ordered by seed for now."} Seed is regular-season finish. Tap a column header to sort. ${s.regSeasonWeeks}-week regular season, top ${s.playoffTeams} make the playoffs.</div>
       </section>
+      ${favs ? `<section><h2>${s.year} favorite players</h2><div class="cards">${favs}</div><div class="note">Most points scored while in the starting lineup this season, playoffs included.</div></section>` : ""}
       <section><h2>${s.year} playoffs</h2>${playoffHtml}</section>
       <section>
         <h2>Weekly scores</h2>
