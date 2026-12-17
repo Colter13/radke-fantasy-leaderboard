@@ -77,6 +77,9 @@ export function transform(j) {
     year: j.seasonId,
     regSeasonWeeks: j.settings.scheduleSettings.matchupPeriodCount,
     playoffTeams: j.settings.scheduleSettings.playoffTeamCount,
+    // NFL weeks in each matchup period, only where a matchup spans more than one week (e.g. 2-week playoff rounds)
+    weeksPerPeriod: Object.fromEntries(Object.entries(j.settings.scheduleSettings.matchupPeriods || {})
+      .filter(([, wks]) => wks.length > 1).map(([mp, wks]) => [mp, wks.length])),
     complete: teams.some((t) => t.finalRank > 0),
     teams,
     matchups,

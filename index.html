@@ -117,6 +117,21 @@
   const f1 = (n) => (Math.round(n * 10) / 10).toFixed(1);
   const f2 = (n) => n.toFixed(2);
   const gp = (t) => t.w + t.l + t.t;
+  // Points per game: regular season plus winners-bracket playoff games (consolation games left out).
+  // A playoff matchup spanning 2 NFL weeks counts as 2 games so averages stay per week.
+  function perGame(s, t) {
+    let g = gp(t), pf = t.pf, pa = t.pa;
+    const seedOf = {}; s.teams.forEach((x) => (seedOf[x.id] = x.seed));
+    const inBracket = (id) => seedOf[id] && seedOf[id] <= s.playoffTeams;
+    for (const [mp, h, hp, a, ap] of s.matchups) {
+      if (mp <= s.regSeasonWeeks || a == null || hp == null || ap == null) continue;
+      if (h !== t.id && a !== t.id) continue;
+      if (!inBracket(h) || !inBracket(a)) continue;
+      const wk = (s.weeksPerPeriod && s.weeksPerPeriod[mp]) || 1;
+      g += wk; pf += h === t.id ? hp : ap; pa += h === t.id ? ap : hp;
+    }
+    return { g, pf, pa };
+  }
   // Favorite player = most points scored while in that person's starting lineup (regular season + playoffs).
   const PL = D.players || {};
   const NFL = { 1: "atl", 2: "buf", 3: "chi", 4: "cin", 5: "cle", 6: "dal", 7: "den", 8: "det", 9: "gb", 10: "ten", 11: "ind", 12: "kc", 13: "lv", 14: "lar", 15: "mia", 16: "min", 17: "ne", 18: "no", 19: "nyg", 20: "nyj", 21: "phi", 22: "ari", 23: "pit", 24: "lac", 25: "sf", 26: "sea", 27: "tb", 28: "wsh", 29: "car", 30: "jax", 33: "bal", 34: "hou" };
@@ -148,7 +163,7 @@
   // ---------- All-time ----------
   function allTime() {
     const by = {};
-    const get = (o) => (by[o] = by[o] || { owner: o, seasons: 0, w: 0, l: 0, t: 0, pf: 0, pa: 0, g: 0, pw: 0, pl: 0, titles: [], playoffs: 0, best: 99, finishes: [], teamNames: [] });
+    const get = (o) => (by[o] = by[o] || { owner: o, seasons: 0, w: 0, l: 0, t: 0, pf: 0, pa: 0, g: 0, xg: 0, xpf: 0, xpa: 0, pw: 0, pl: 0, titles: [], playoffs: 0, best: 99, finishes: [], teamNames: [] });
     const weekly = []; // regular-season single-week scores
     const results = []; // regular-season games
     for (const s of seasons) {
@@ -157,6 +172,7 @@
         if (!t.owner) continue;
         const r = get(t.owner);
         r.seasons++; r.w += t.w; r.l += t.l; r.t += t.t; r.pf += t.pf; r.pa += t.pa; r.g += t.w + t.l + t.t;
+        const pgm = perGame(s, t); r.xg += pgm.g; r.xpf += pgm.pf; r.xpa += pgm.pa;
         if (t.seed && t.seed <= s.playoffTeams) r.playoffs++;
         if (s.complete && t.finalRank) r.best = Math.min(r.best, t.finalRank);
         // In-progress seasons count the current standing (seed) until final ranks exist.
@@ -187,7 +203,7 @@
     const winPct = (r) => (r.g ? (r.w + r.t / 2) / r.g : 0);
     // Titles, then average finish (lower is better), then win %, then points per game.
     const rows = Object.values(by).sort((a, b) =>
-      b.titles.length - a.titles.length || (avgFin(a) - avgFin(b) || 0) || winPct(b) - winPct(a) || (b.g ? b.pf / b.g : 0) - (a.g ? a.pf / a.g : 0));
+      b.titles.length - a.titles.length || (avgFin(a) - avgFin(b) || 0) || winPct(b) - winPct(a) || (b.xg ? b.xpf / b.xg : 0) - (a.xg ? a.xpf / a.xg : 0));
     const hi = weekly.reduce((m, x) => (x.pts > m.pts ? x : m));
     const lo = weekly.reduce((m, x) => (x.pts < m.pts ? x : m));
     const blow = results.reduce((m, x) => (x.margin > m.margin ? x : m));
@@ -217,12 +233,12 @@
               <td data-v="${winPct(r)}">${pct(r.w, r.l, r.t)}</td>
               <td class="sm-hide" data-v="${r.playoffs}">${r.playoffs}</td>
               <td class="sm-hide" data-v="${r.pw - r.pl + (r.pw + r.pl ? 0.001 * r.pw : -999)}">${r.pw + r.pl ? r.pw + "-" + r.pl : "—"}</td>
-              <td data-v="${r.g ? r.pf / r.g : 0}">${r.g ? f1(r.pf / r.g) : "—"}</td>
-              <td class="sm-hide" data-v="${r.g ? r.pa / r.g : 0}">${r.g ? f1(r.pa / r.g) : "—"}</td>
+              <td data-v="${r.xg ? r.xpf / r.xg : 0}">${r.xg ? f1(r.xpf / r.xg) : "—"}</td>
+              <td class="sm-hide" data-v="${r.xg ? r.xpa / r.xg : 0}">${r.xg ? f1(r.xpa / r.xg) : "—"}</td>
             </tr>`).join("")}
           </tbody>
         </table></div>
-        <div class="note">W-L, PF/G (points for per game) and PA/G (points against per game) are regular season only. Playoff W-L counts winners-bracket games. Ranked by titles, then average finish, then win %, then points per game. Tap a column header to sort by it. Seasons still in progress use current seed as the finish.</div>
+        <div class="note">W-L is regular season only. PF/G and PA/G (points for and against per game) include winners-bracket playoff games; 2-week playoff matchups count as 2 games. Playoff W-L counts winners-bracket games. Ranked by titles, then average finish, then win %, then points per game. Tap a column header to sort by it. Seasons still in progress use current seed as the finish.</div>
       </section>
       <section>
         <h2>League records</h2>
@@ -333,13 +349,14 @@
 
     const rows = standings(s).map((t) => {
       const inPO = t.seed <= s.playoffTeams;
+      const pg = perGame(s, t);
       const tag = s.complete && t.finalRank === 1 ? `<span class="tag champ">Champion</span>` : inPO ? `<span class="tag po">Playoffs</span>` : "";
       return `<tr>
         <td class="rank" data-v="${s.complete ? t.finalRank : t.seed}">${s.complete ? t.finalRank : t.seed}</td>
         <td data-v="${esc(t.name.trim())}"><span class="team">${esc(t.name.trim())}${tag}</span><span class="owner">${esc(t.owner || "Computer team")}</span></td>
         <td data-v="${t.seed}">${t.seed}</td>
         <td data-v="${t.w - t.l}">${t.w}-${t.l}${t.t ? "-" + t.t : ""}</td>
-        <td data-v="${gp(t) ? t.pf / gp(t) : 0}">${gp(t) ? f1(t.pf / gp(t)) : "—"}</td><td class="sm-hide" data-v="${gp(t) ? t.pa / gp(t) : 0}">${gp(t) ? f1(t.pa / gp(t)) : "—"}</td>
+        <td data-v="${pg.g ? pg.pf / pg.g : 0}">${pg.g ? f1(pg.pf / pg.g) : "—"}</td><td class="sm-hide" data-v="${pg.g ? pg.pa / pg.g : 0}">${pg.g ? f1(pg.pa / pg.g) : "—"}</td>
       </tr>`;
     }).join("");
 
@@ -363,7 +380,7 @@
           <thead><tr><th class="rank" data-first="asc">#</th><th data-first="asc">Team</th><th data-first="asc">Seed</th><th>W-L</th><th title="Points for per game">PF/G</th><th class="sm-hide" title="Points against per game">PA/G</th></tr></thead>
           <tbody>${rows}</tbody>
         </table></div>
-        <div class="note">${s.complete ? "Ordered by final finish." : "Final standings come after the playoffs, so this is ordered by seed for now."} Seed is regular-season finish. Tap a column header to sort. ${s.regSeasonWeeks}-week regular season, top ${s.playoffTeams} make the playoffs.</div>
+        <div class="note">${s.complete ? "Ordered by final finish." : "Final standings come after the playoffs, so this is ordered by seed for now."} Seed is regular-season finish. PF/G and PA/G include winners-bracket playoff games. Tap a column header to sort. ${s.regSeasonWeeks}-week regular season, top ${s.playoffTeams} make the playoffs.</div>
       </section>
       ${favs ? `<section><h2>${s.year} favorite players</h2><div class="cards">${favs}</div><div class="note">Most points scored while in the starting lineup this season, playoffs included.</div></section>` : ""}
       <section><h2>${s.year} playoffs</h2>${playoffHtml}</section>
