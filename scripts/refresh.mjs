@@ -16,6 +16,41 @@ async function get(year) {
   return r.json();
 }
 
+// Points each player scored while in a team's starting lineup (bench = 20, IR = 21), across every week played.
+const POS = { 1: "QB", 2: "RB", 3: "WR", 4: "TE", 5: "K", 16: "D/ST" };
+async function starterPoints(year, lastPeriod) {
+  const players = {}; // pid -> [name, position]
+  const byTeam = {}; // teamId -> { pid: [points, starts] }
+  for (let sp = 1; sp <= lastPeriod; sp++) {
+    const r = await fetch(`${base(year)}?view=mBoxscore&scoringPeriodId=${sp}`, { headers: { Cookie: `espn_s2=${ESPN_S2}; SWID=${SWID}` } });
+    if (!r.ok) throw new Error(`ESPN ${year} week ${sp}: HTTP ${r.status}`);
+    const j = await r.json();
+    for (const m of j.schedule || []) {
+      for (const side of [m.home, m.away]) {
+        const entries = side?.rosterForCurrentScoringPeriod?.entries;
+        if (!entries) continue;
+        const team = (byTeam[side.teamId] ||= {});
+        for (const e of entries) {
+          if (e.lineupSlotId === 20 || e.lineupSlotId === 21) continue;
+          const pl = e.playerPoolEntry?.player;
+          if (!pl) continue;
+          players[e.playerId] = [pl.fullName, POS[pl.defaultPositionId] || ""];
+          const rec = (team[e.playerId] ||= [0, 0]);
+          rec[0] += e.playerPoolEntry.appliedStatTotal || 0;
+          rec[1] += 1;
+        }
+      }
+    }
+  }
+  const starters = {};
+  for (const [tid, map] of Object.entries(byTeam)) {
+    starters[tid] = Object.entries(map)
+      .map(([pid, [pts, n]]) => [Number(pid), Math.round(pts * 100) / 100, n])
+      .sort((a, b) => b[1] - a[1]);
+  }
+  return { players, starters };
+}
+
 export function transform(j) {
   const names = {};
   for (const m of j.members || []) names[m.id] = `${m.firstName || ""} ${m.lastName || ""}`.trim() || m.displayName;
@@ -55,12 +90,20 @@ async function main() {
   if (!latest) throw new Error("Could not find the league for this year or last year.");
   const years = [...(latest.status?.previousSeasons || []), year].sort();
   const seasons = [];
+  const players = {};
   for (const y of years) {
     const j = y === year ? latest : await get(y);
-    if (j) seasons.push(transform(j));
+    if (!j) continue;
+    const season = transform(j);
+    const last = Math.min(j.status?.latestScoringPeriod || j.scoringPeriodId || 1, j.status?.finalScoringPeriod || 18);
+    const sp = await starterPoints(y, last);
+    Object.assign(players, sp.players);
+    // starters: [playerId, points while starting, games started], best first
+    for (const t of season.teams) t.starters = sp.starters[t.id] || [];
+    seasons.push(season);
   }
   const today = new Date().toISOString().slice(0, 10);
-  const body = { league: latest.settings.name, leagueId: Number(LEAGUE_ID), seasons };
+  const body = { league: latest.settings.name, leagueId: Number(LEAGUE_ID), players, seasons };
   // Only bump the date when the data actually changed, so unchanged runs don't commit.
   const prev = existsSync("data.js") ? readFileSync("data.js", "utf8") : "";
   const prevBody = prev.match(/\/\*BODY\*\/([\s\S]*)\/\*END\*\//)?.[1];
