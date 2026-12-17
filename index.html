@@ -79,7 +79,6 @@
   .bk-head { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; margin-bottom: 8px; }
   .bk-games { display: flex; flex-direction: column; justify-content: space-around; flex: 1; gap: 12px; }
   .bk-game { border: 1px solid var(--line); border-radius: 10px; position: relative; background: var(--card); }
-  .bracket > .bk-col:not(:last-child) .bk-game::after { content: ""; position: absolute; right: -23px; top: 50%; width: 22px; border-top: 2px solid var(--line); }
   .bk-team { display: flex; align-items: center; gap: 8px; padding: 6px 8px; font-size: 14px; }
   .bk-team + .bk-team { border-top: 1px solid var(--line); }
   .bk-team .sd { color: var(--muted); font-size: 11px; width: 14px; text-align: right; flex: none; }
@@ -93,7 +92,6 @@
   @media (max-width: 600px) {
     .bracket { flex-direction: column; gap: 14px; overflow: visible; }
     .bk-col { min-width: 0; }
-    .bracket > .bk-col:not(:last-child) .bk-game::after { display: none; }
     .bk-games { gap: 8px; }
     .bk-hint { display: none; }
   }
@@ -312,7 +310,9 @@
       return `<div class="bk-game">${side(A, pts(A), gw === A, gw && gw !== A)}${side(B, pts(B), gw === B, gw && gw !== B)}</div>`;
     };
     const champ = slots[0] && slots[0] !== "BYE" ? slots[0] : null;
-    return `<div class="bracket">${cols.map((c) => `<div class="bk-col"><div class="bk-head">${c.name}</div><div class="bk-games">${c.games.map(card).join("")}</div></div>`).join("")}
+    // Byes don't appear as games: those teams simply show up in the next round.
+    const real = (m) => m.A !== "BYE" && m.B !== "BYE";
+    return `<div class="bracket">${cols.map((c) => `<div class="bk-col"><div class="bk-head">${c.name}</div><div class="bk-games">${c.games.filter(real).map(card).join("")}</div></div>`).join("")}
       <div class="bk-col bk-champ"><div class="bk-head">Champion</div><div class="bk-games"><div class="bk-game">${champ ? `<div class="bk-team w">🏆 <span class="nm">${esc(champ.name.trim())}</span></div><div class="owner" style="padding:0 8px 6px">${esc(champ.owner || "")}</div>` : `<div class="bk-team tbd">TBD</div>`}</div></div></div>
     </div>${third ? `<h3>3rd place game</h3><div class="bracket"><div class="bk-col" style="flex:0 0 260px;min-width:0;max-width:100%"><div class="bk-games">${card(third)}</div></div></div>` : ""}
     `;
