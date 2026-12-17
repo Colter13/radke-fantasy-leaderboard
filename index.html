@@ -149,7 +149,6 @@
     const lo = weekly.reduce((m, x) => (x.pts < m.pts ? x : m));
     const blow = results.reduce((m, x) => (x.margin > m.margin ? x : m));
     const close = results.reduce((m, x) => (x.margin < m.margin ? x : m));
-    const ppg = rows.filter((r) => r.g).reduce((m, r) => (r.pf / r.g > m.pf / m.g ? r : m));
 
     const champList = seasons.map((s) => {
       const c = champion(s);
@@ -190,7 +189,6 @@
           ${stat("Lowest score", f2(lo.pts), `${esc(lo.team.owner)} · Week ${lo.wk}, ${lo.year}`)}
           ${stat("Biggest blowout", "+" + f2(blow.margin), `${esc(blow.win.t.owner)} over ${esc(blow.lose.t.owner)} · Week ${blow.wk}, ${blow.year}`)}
           ${stat("Closest game", "+" + f2(close.margin), `${esc(close.win.t.owner)} over ${esc(close.lose.t.owner)} · Week ${close.wk}, ${close.year}`)}
-          ${stat("Best scoring average", f2(ppg.pf / ppg.g), `${esc(ppg.owner)} · points per game, all time`)}
         </div>
         <div class="note">Single-game records use regular season weeks.</div>
       </section>`;
