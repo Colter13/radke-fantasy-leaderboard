@@ -89,7 +89,14 @@
   .bk-team.l { color: var(--muted); }
   .bk-team.bye, .bk-team.tbd { color: var(--muted); font-style: italic; }
   .bk-champ .bk-game { border-color: var(--gold); }
-  @media (max-width: 600px) { .bk-col { min-width: 165px; } .bracket { gap: 18px; } .bracket > .bk-col:not(:last-child) .bk-game::after { right: -19px; width: 18px; } }
+  /* Phones: stack rounds top to bottom so team names have room */
+  @media (max-width: 600px) {
+    .bracket { flex-direction: column; gap: 14px; overflow: visible; }
+    .bk-col { min-width: 0; }
+    .bracket > .bk-col:not(:last-child) .bk-game::after { display: none; }
+    .bk-games { gap: 8px; }
+    .bk-hint { display: none; }
+  }
   footer { text-align: center; color: var(--muted); font-size: 12px; padding: 8px 16px 32px; }
 </style>
 </head>
@@ -308,7 +315,7 @@
     return `<div class="bracket">${cols.map((c) => `<div class="bk-col"><div class="bk-head">${c.name}</div><div class="bk-games">${c.games.map(card).join("")}</div></div>`).join("")}
       <div class="bk-col bk-champ"><div class="bk-head">Champion</div><div class="bk-games"><div class="bk-game">${champ ? `<div class="bk-team w">🏆 <span class="nm">${esc(champ.name.trim())}</span></div><div class="owner" style="padding:0 8px 6px">${esc(champ.owner || "")}</div>` : `<div class="bk-team tbd">TBD</div>`}</div></div></div>
     </div>${third ? `<h3>3rd place game</h3><div class="bracket"><div class="bk-col" style="flex:0 0 260px;min-width:0;max-width:100%"><div class="bk-games">${card(third)}</div></div></div>` : ""}
-    <div class="note">Scroll sideways on phones to see the whole bracket.</div>`;
+    `;
   }
 
   // ---------- One season ----------
