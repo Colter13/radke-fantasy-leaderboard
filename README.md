@@ -28,3 +28,10 @@ Setup:
 3. Run it once from the Actions tab (Free agent alerts → Run workflow). With "Also send a test notification" ticked (the default), your phone gets a test alert with the current number of green moves. Scheduled runs only notify when there's a new green move, so a quiet phone usually just means there's nothing to pick up.
 
 Each move is sent once while it lasts. Because this repo is public, the log only shows how many moves were found, not who they are.
+
+## Team HQ (hosted)
+
+`team/` is the Team HQ dashboard (start/sit, waivers, moves, rankings) as a static page, served by
+GitHub Pages at `<your Pages site>/team/`. The **Refresh Team HQ data** workflow rebuilds
+`team/data/snapshot.json` every 3 hours from ESPN (secrets `ESPN_S2`, `SWID`) and FantasyPros; run it
+from the Actions tab for fresh data. The cookies are never written to the page or the snapshot.
