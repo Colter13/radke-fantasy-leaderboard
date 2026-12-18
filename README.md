@@ -25,6 +25,6 @@ Setup:
 
 1. Install the **ntfy** app on your phone and subscribe to a topic name that's hard to guess (anyone who knows it can read the alerts).
 2. Add that topic name as a repository secret called `NTFY_TOPIC` (Settings → Secrets and variables → Actions). It also uses the `ESPN_S2` and `SWID` secrets above.
-3. Run it once from the Actions tab (Free agent alerts → Run workflow) to check it works.
+3. Run it once from the Actions tab (Free agent alerts → Run workflow). With "Also send a test notification" ticked (the default), your phone gets a test alert with the current number of green moves. Scheduled runs only notify when there's a new green move, so a quiet phone usually just means there's nothing to pick up.
 
 Each move is sent once while it lasts. Because this repo is public, the log only shows how many moves were found, not who they are.

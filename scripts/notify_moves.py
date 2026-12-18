@@ -13,6 +13,7 @@ Environment:
 
 Run:  python3 scripts/notify_moves.py            check now and send alerts
       python3 scripts/notify_moves.py --dry-run  print what would be sent
+      python3 scripts/notify_moves.py --test     also send a test notification with the current count
 """
 import json
 import os
@@ -256,6 +257,8 @@ def send(title, body):
 
 def main():
     dry = "--dry-run" in sys.argv
+    if not dry and not CONFIG.get("ntfy_topic"):
+        sys.exit("NTFY_TOPIC isn't set, so nothing can be sent. Add it as a repository secret.")
     pages = ["qb", "ppr-rb", "ppr-wr", "ppr-te", "k", "dst"]
     fp_week = fp_index([fantasypros(p) for p in pages])
     fp_ros = fp_index([fantasypros(f"ros-{p}") for p in pages])
@@ -263,12 +266,14 @@ def main():
         sys.exit("Couldn't load FantasyPros rankings; not sending anything.")
     sent = json.load(open(STATE_FILE)) if os.path.exists(STATE_FILE) else []
     print(f"Season {SEASON}; {len(fp_week)} weekly and {len(fp_ros)} rest-of-season FantasyPros entries.")
-    current, pro_cache = [], {}
+    current, pro_cache, failed, checked = [], {}, [], []
     for lid in leagues():
         try:
             name, moves = green_moves(lid, fp_week, fp_ros, pro_cache)
+            checked.append(name)
         except Exception as e:
             print(f"League {lid}: {type(e).__name__}: {e}")
+            failed.append(lid)
             continue
         for m in moves:
             key = f"{lid}|{m['fa']['id']}|{m['drop']['id'] if m['drop'] else ''}"
@@ -281,10 +286,16 @@ def main():
                 print("[dry run] " + title + "\n  " + body.replace("\n", "\n  "))
             else:
                 send(title, body)  # details stay out of the log, which is public on a public repo
-    print(f"{len(current)} green move(s) right now.")
+    print(f"Checked {len(checked)} league(s); {len(current)} green move(s) right now.")
+    if "--test" in sys.argv and not dry:
+        send("Free agent alerts are working",
+             f"Checked {', '.join(checked) or 'no leagues'}. {len(current)} green move(s) right now. "
+             "You'll get a notification like this for each new one.")
     if not dry:
         # Remember what's currently showing, so each move is sent once while it lasts.
         json.dump(current, open(STATE_FILE, "w"))
+    if failed:
+        sys.exit(f"Couldn't check league(s) {', '.join(failed)}; see above.")
 
 
 if __name__ == "__main__":
