@@ -4,7 +4,7 @@ name: Free agent alerts
 # and sends new ones to your phone with ntfy. Needs secrets ESPN_S2, SWID and NTFY_TOPIC.
 on:
   schedule:
-    - cron: "23 * * * *" # every hour
+    - cron: "0 * * * *" # every hour, on the hour
   workflow_dispatch:
     inputs:
       test:
