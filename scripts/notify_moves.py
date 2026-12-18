@@ -231,8 +231,11 @@ def green_moves(league_id, fp_week, fp_ros, pro_cache):
         m["starts"] = True
         m["lines"].append(f"This week {f['week']:.1f}" + (f" vs {benched['name']} {benched['week']:.1f}" if benched else ""))
         if not m["drop"]:
-            m["drop"] = benched
-            if benched and benched["ros"] > f["ros"]:
+            # Suggested drop: my weakest player at his position for the rest of the season.
+            same = sorted([p for p in mine if p["pos"] == f["pos"]], key=lambda p: p["ros"])
+            drop = same[0] if same else benched
+            m["drop"] = drop
+            if drop and drop["ros"] > f["ros"]:
                 m["caution"] = True
     # Yellow: better rest of season, but the drop should start this week and he wouldn't.
     for m in moves.values():
