@@ -7,6 +7,10 @@ on:
     - cron: "23 * * * *" # every hour
   workflow_dispatch:
     inputs:
+      test:
+        description: "Also send a test notification to your phone"
+        type: boolean
+        default: true
       dry_run:
         description: "Only log what would be sent"
         type: boolean
@@ -36,7 +40,7 @@ jobs:
           ESPN_S2: ${{ secrets.ESPN_S2 }}
           SWID: ${{ secrets.SWID }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-        run: python3 scripts/notify_moves.py ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: python3 scripts/notify_moves.py ${{ inputs.dry_run && '--dry-run' || '' }} ${{ inputs.test && '--test' || '' }}
       - uses: actions/cache/save@v4
         if: success() && hashFiles('notified.json') != ''
         with:
