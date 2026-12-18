@@ -31,10 +31,10 @@ jobs:
         run: python3 scripts/team_snapshot.py
       - name: Commit if changed
         run: |
-          if git diff --quiet -- team/data; then echo "No changes."; exit 0; fi
+          git add team/data
+          if git diff --cached --quiet; then echo "No changes."; exit 0; fi
           git config user.name "leaderboard-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add team/data
           git commit -m "Refresh Team HQ data"
           git pull --rebase --autostash
           git push
